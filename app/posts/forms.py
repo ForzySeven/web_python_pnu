@@ -1,37 +1,45 @@
-from datetime import datetime
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, DateTimeLocalField, SelectField, StringField, SubmitField, TextAreaField
+from wtforms import (
+    BooleanField,
+    DateTimeLocalField,
+    SelectField,
+    SelectMultipleField,
+    StringField,
+    SubmitField,
+    TextAreaField,
+)
 from wtforms.validators import DataRequired, Length, Optional
+from app import db
+from app.posts.models import Tag
+from app.users.models import User
 
 
 class PostForm(FlaskForm):
   title = StringField(
-      "Заголовок",
-      validators=[
-          DataRequired(message="Введіть заголовок поста."),
-          Length(max=150, message="Максимум 150 символів."),
-      ],
+      "Заголовок", validators=[DataRequired(), Length(min=2, max=150)]
   )
-  content = TextAreaField(
-      "Текст публікації",
-      render_kw={"rows": 6},
-      validators=[DataRequired(message="Введіть текст поста.")],
-  )
-  enabled = BooleanField("Активний (відображати на сайті)", default=True)
-  publish_date = DateTimeLocalField(
-      "Дата публікації",
-      format="%Y-%m-%dT%H:%M",
-      default=datetime.now,
-      validators=[Optional()],
-  )
+  content = TextAreaField("Текст поста", validators=[DataRequired()])
   category = SelectField(
       "Категорія",
       choices=[
-          ("news", "Новина (News)"),
-          ("publication", "Публікація (Publication)"),
-          ("tech", "Технології (Tech)"),
-          ("other", "Інше (Other)"),
+          ("news", "Новини"),
+          ("publication", "Публікація"),
+          ("tech", "Технології"),
+          ("other", "Інше"),
       ],
-      validators=[DataRequired()],
   )
+  author_id = SelectField("Автор", coerce=int, validators=[DataRequired()])
+  tags = SelectMultipleField("Теги", coerce=int, validators=[Optional()])
+  publish_date = DateTimeLocalField(
+      "Дата публікації", format="%Y-%m-%dT%H:%M", validators=[Optional()]
+  )
+  enabled = BooleanField("Активний", default=True)
   submit = SubmitField("Зберегти пост")
+
+  def __init__(self, *args, **kwargs):
+    super().__init__(*args, **kwargs)
+    users = db.session.scalars(db.select(User).order_by(User.id)).all()
+    self.author_id.choices = [(u.id, u.username) for u in users]
+
+    tags_list = db.session.scalars(db.select(Tag).order_by(Tag.name)).all()
+    self.tags.choices = [(t.id, t.name) for t in tags_list]

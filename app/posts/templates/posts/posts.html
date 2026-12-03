@@ -26,8 +26,17 @@
                 <p class="card-text text-muted flex-grow-1">
                     {{ post.content[:100] }}{% if post.content|length > 100 %}...{% endif %}
                 </p>
-                <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top">
-                    <small class="text-muted">Автор: <strong>{{ post.author }}</strong></small>
+
+                {% if post.tags %}
+                <div class="mb-2">
+                    {% for tag in post.tags %}
+                        <span class="badge bg-secondary me-1">#{{ tag.name }}</span>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="d-flex justify-content-between align-items-center mt-auto pt-2 border-top">
+                    <small class="text-muted">Автор: <strong>{{ post.author.username if post.author else 'Anonymous' }}</strong></small>
                     <a href="{{ url_for('posts.detail_post', id=post.id) }}" class="btn btn-outline-primary btn-sm">Читати</a>
                 </div>
             </div>

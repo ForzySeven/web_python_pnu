@@ -9,8 +9,15 @@
             <span class="badge bg-primary text-uppercase mb-2">{{ post.category }}</span>
             <h2 class="h3 fw-bold mb-1">{{ post.title }}</h2>
             <p class="text-muted small mb-0">
-                Автор: <strong>{{ post.author }}</strong> | Опубліковано: {{ post.posted.strftime('%d.%m.%Y %H:%M') }}
+                Автор: <strong>{{ post.author.username if post.author else 'Anonymous' }}</strong> | Опубліковано: {{ post.posted.strftime('%d.%m.%Y %H:%M') }}
             </p>
+            {% if post.tags %}
+            <div class="mt-2">
+                {% for tag in post.tags %}
+                    <span class="badge bg-secondary me-1">#{{ tag.name }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
         </div>
         <div class="d-flex gap-2">
             <a href="{{ url_for('posts.update_post', id=post.id) }}" class="btn btn-warning btn-sm">Edit</a>

@@ -1,15 +1,17 @@
 from datetime import datetime, timezone
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import flash, redirect, render_template, request, url_for
+from sqlalchemy.orm import joinedload, selectinload
 from app import db
 from . import post_bp
 from .forms import PostForm
-from .models import Post
+from .models import Post, Tag
 
 
 @post_bp.route("/")
 def all_posts():
   stmt = (
       db.select(Post)
+      .options(joinedload(Post.author), selectinload(Post.tags))
       .where(Post.is_active == True)
       .order_by(Post.posted.desc())
   )
@@ -21,8 +23,10 @@ def all_posts():
 def create_post():
   form = PostForm()
   if form.validate_on_submit():
-    author_name = session.get("username", "Anonymous")
     posted_dt = form.publish_date.data or datetime.now(timezone.utc)
+    selected_tags = db.session.scalars(
+        db.select(Tag).where(Tag.id.in_(form.tags.data or []))
+    ).all()
 
     new_post = Post(
         title=form.title.data,
@@ -30,7 +34,8 @@ def create_post():
         is_active=form.enabled.data,
         posted=posted_dt,
         category=form.category.data,
-        author=author_name,
+        user_id=form.author_id.data,
+        tags=selected_tags,
     )
     db.session.add(new_post)
     db.session.commit()
@@ -44,7 +49,16 @@ def create_post():
 
 @post_bp.route("/<int:id>")
 def detail_post(id):
-  post = db.get_or_404(Post, id)
+  stmt = (
+      db.select(Post)
+      .options(joinedload(Post.author), selectinload(Post.tags))
+      .where(Post.id == id)
+  )
+  post = db.session.scalar(stmt)
+  if post is None:
+    from flask import abort
+
+    abort(404)
   return render_template("detail_post.html", post=post)
 
 
@@ -56,12 +70,21 @@ def update_post(id):
   if request.method == "GET":
     form.enabled.data = post.is_active
     form.publish_date.data = post.posted
+    form.author_id.data = post.user_id
+    form.tags.data = [t.id for t in post.tags]
 
   if form.validate_on_submit():
-    form.populate_obj(post)
+    post.title = form.title.data
+    post.content = form.content.data
+    post.category = form.category.data
     post.is_active = form.enabled.data
+    post.user_id = form.author_id.data
     if form.publish_date.data:
       post.posted = form.publish_date.data
+
+    post.tags = db.session.scalars(
+        db.select(Tag).where(Tag.id.in_(form.tags.data or []))
+    ).all()
 
     db.session.commit()
     flash("Post updated successfully", "success")
